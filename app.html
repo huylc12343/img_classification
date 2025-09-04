@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Ảnh & Video</title>
+<style>
+    :root {
+        --sidebar-width: 280px;
+    }
+    body {
+        font-family: -apple-system, BlinkMacMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+        background: #f5f5f7;
+        color: #1d1d1f;
+        -webkit-font-smoothing: antialiased;
+    }
+    .main-container { display: flex; }
+    .sidebar {
+        width: var(--sidebar-width);
+        min-width: var(--sidebar-width);
+        background: #ffffff;
+        border-right: 1px solid #ddd;
+        height: 100vh;
+        padding: 20px;
+        box-sizing: border-box;
+        position: sticky;
+        top: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .sidebar-content { overflow-y: auto; flex-grow: 1; }
+    .sidebar-header { padding-bottom: 10px; }
+    .sidebar h2 { margin: 0; font-size: 22px; }
+    .upload-container .file-label { display: block; padding: 12px; background-color: #007aff; color: white; text-align: center; border-radius: 8px; cursor: pointer; margin-top: 15px; font-weight: 600; transition: background-color 0.2s; }
+    .upload-container .file-label:hover { background-color: #0056b3; }
+    .upload-container #fileInput { display: none; }
+    #uploadStatus { font-size: 14px; color: #6e6e73; margin-top: 15px; display: block; min-height: 2.5em; }
+    .actions-container h3, .view-section h2, #topic-filter-container h2 { font-size: 16px; font-weight: 600; margin: 20px 0 15px 0; color: #1d1d1f; border-top: 1px solid #eee; padding-top: 20px;}
+    .action-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px; border-radius: 8px; border: none; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; margin-bottom: 10px; }
+    .action-btn.predict { background-color: #34c759; color: white; }
+    .action-btn.predict:hover:not(:disabled) { background-color: #2ca74c; }
+    .action-btn.deselect { background-color: #8e8e93; color: white; }
+    .action-btn.deselect:hover:not(:disabled) { background-color: #6e6e73; }
+    /* NEW: Style for the delete button */
+    .action-btn.delete { background-color: #ff3b30; color: white; }
+    .action-btn.delete:hover:not(:disabled) { background-color: #cc3026; }
+    .action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .action-btn .icon { width: 18px; height: 18px; }
+    .content { flex-grow: 1; padding: 0 30px; }
+    header { background: #f5f5f7; padding: 20px 0; font-size: 28px; font-weight: 700; border-bottom: 1px solid #ddd; margin-bottom: 20px; position: sticky; top: 0; z-index: 10; }
+    .date-label { padding: 15px 0; font-size: 20px; font-weight: 600; color: #1d1d1f; border-bottom: 1px solid #ddd; margin-bottom: 15px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 15px; }
+    .media-wrapper { position: relative; display: block; }
+    .media { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; cursor: pointer; border: 1px solid #ddd; transition: all 0.2s ease-in-out; }
+    .media-wrapper.selected .media { border: 4px solid #007aff; box-shadow: 0 4px 15px rgba(0, 123, 255, 0.4); transform: scale(1.05); }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes scaleUp { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); } }
+    .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); animation: fadeIn 0.3s ease; backdrop-filter: blur(5px); align-items: center; justify-content: center; }
+    .close { position: absolute; top: 20px; right: 30px; font-size: 40px; font-weight: bold; color: white; cursor: pointer; transition: transform 0.2s; z-index: 110; }
+    .close:hover { transform: scale(1.2); }
+    #modal-body { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+    .modal-panel { background-color: #ffffff; max-width: 1100px; width: 90%; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); display: flex; overflow: hidden; animation: scaleUp 0.3s cubic-bezier(0.165, 0.84, 0.44, 1); }
+    .media-container { flex-basis: 65%; background: #f0f2f5; display: flex; align-items: center; justify-content: center; }
+    .media-container img, .media-container video { display: block; max-width: 100%; max-height: 85vh; height: auto; width: auto; }
+    .metadata-container { flex-basis: 35%; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; }
+    .metadata-container h3 { font-size: 24px; font-weight: 600; margin-top: 0; margin-bottom: 24px; line-height: 1.3; word-break: break-word; color: #000; }
+    .metadata-item { display: flex; align-items: flex-start; margin-bottom: 20px; font-size: 15px; }
+    .metadata-item .icon { width: 20px; height: 20px; margin-right: 16px; color: #555; flex-shrink: 0; margin-top: 2px; }
+    .metadata-item .text .metadata-label { display: block; font-weight: 600; color: #333; margin-bottom: 3px; }
+    .metadata-item .text .metadata-value, .metadata-item .metadata-input { color: #555; width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #ccc; font-size: 15px; }
+    .metadata-item .metadata-input { display: none; }
+    .modal-actions { margin-top: auto; display: flex; gap: 10px; }
+    .modal-action-btn { flex-grow: 1; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background-color 0.2s; }
+    .edit-btn { background-color: #ff9500; color: white; }
+    .delete-btn { background-color: #ff3b30; color: white; }
+    .save-btn { background-color: #34c759; color: white; }
+    .cancel-btn { background-color: #8e8e93; color: white; }
+    #progress-container { margin-top: 15px; }
+    #progress-text { font-size: 13px; color: #333; margin-bottom: 5px; display: block; }
+    #progress-text.success {
+        color: #1a7e2b;
+        font-weight: 700;
+        font-size: 14px;
+    }
+    #progress-text.error {
+        color: #d32f2f;
+        font-weight: 700;
+        font-size: 14px;
+    }
+    .progress-bar-background { width: 100%; background-color: #e9ecef; border-radius: 5px; height: 10px; overflow: hidden; }
+    .progress-bar { width: 0%; height: 100%; background-color: #007aff; border-radius: 5px; transition: width 0.4s ease; }
+    .prediction-overlay { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(to top, rgba(0,0,0,0.8), transparent); color: white; text-align: center; padding: 20px 8px 8px 8px; font-size: 13px; font-weight: 600; border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; opacity: 0; transition: opacity 0.3s ease; pointer-events: none; }
+    .media-wrapper.has-prediction .prediction-overlay { opacity: 1; }
+    .selection-info { margin-top: 15px; background-color: #f8f8f8; border: 1px solid #e0e0e0; border-radius: 8px; padding: 10px 15px; }
+    .selection-info h4 { margin: 0 0 10px 0; font-size: 14px; font-weight: 600; color: #333; }
+    .selection-info ul { list-style-type: none; padding-left: 0; margin: 0; max-height: 150px; overflow-y: auto; font-size: 13px; }
+    .selection-info li { padding: 4px 0; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .view-options, .topic-filters { display: flex; flex-direction: column; gap: 10px; }
+    .view-btn { width: 100%; padding: 12px; background-color: #e9e9ed; color: #1d1d1f; border: none; text-align: left; border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 16px; transition: background-color 0.2s, color 0.2s; }
+    .view-btn:hover { background-color: #dcdce1; }
+    .view-btn.active { background-color: #007bff; color: white; font-weight: bold; }
+    .notification-box {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background-color: #333;
+        color: white;
+        padding: 12px 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        opacity: 0;
+        transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out;
+        z-index: 1000;
+        min-width: 250px;
+        max-width: 90%;
+        text-align: center;
+        font-weight: 600;
+        word-wrap: break-word;
+    }
+    .notification-box.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(-10px);
+    }
+    .notification-box.success-msg {
+        background-color: #4CAF50;
+    }
+    .notification-box.error-msg {
+        background-color: #f44336;
+    }
+</style>
+</head>
+<body>
+
+<div style="display: none;">
+    <svg xmlns="http://www.w3.org/2000/svg" id="icon-file" viewBox="0 0 24 24"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM6 20V4h7v5h5v11H6z"/></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" id="icon-type" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" id="icon-label" viewBox="0 0 24 24"><path fill="currentColor" d="M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.91 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16zM16 17H5V7h11l3.55 5L16 17z"/></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" id="icon-calendar" viewBox="0 0 24 24"><path fill="currentColor" d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" id="icon-predict" viewBox="0 0 24 24"><path fill="currentColor" d="M12 8.5c-.93 0-1.79.27-2.55.75l-1.8-1.8C8.78 6.5 10.32 6 12 6c3.98 0 7.55 2.04 9.7 5c-.42-.9-1-1.72-1.69-2.45L17.5 6l-2.12 2.12C14.34 8.21 13.2 8.5 12 8.5zm-3.3 2.57l1.52 1.52c-.1.12-.19.25-.28.38l-1.93-1.93c.23-.19.48-.36.73-.55zm8.9 4.35l-1.42-1.42c.1-.28.18-.57.24-.87l1.87 1.87c-.24.16-.5.3-.77.42zM12 10.5c.69 0 1.32.16 1.88.45l-3.33 3.33C10.21 13.72 10 13.14 10 12.5c0-1.38 1.12-2.5 2.5-2.5S15 11.12 15 12.5c0 .38-.08.73-.21 1.06l1.65 1.65C16.8 14.43 17 13.5 17 12.5c0-2.04-1.21-3.79-2.94-4.55L12 10.5zM2 4.27l3.11 3.11C3.24 9.22 2 12 2 12c1.83 3.53 5.26 6 9.25 6c1.72 0 3.33-.55 4.7-1.45L20.73 21 22 19.73L3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65c0 1.38 1.12 2.5 2.5 2.5c.22 0 .44-.03.65-.08l1.55 1.55C13.28 16.8 12.18 17 11.01 17c-3.17 0-6.04-2.14-7.5-5.01c.78-1.48 2.05-2.73 3.58-3.64l.44.45z"/></svg>
+</div>
+
+<div class="main-container">
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <h2>Media Control</h2>
+        </div>
+        
+        <div class="upload-container">
+            <label for="fileInput" class="file-label"><span>+ Chọn ảnh & video</span></label>
+            <input type="file" id="fileInput" accept="image/*,video/*" multiple>
+            <span id="uploadStatus"></span>
+        </div>
+
+        <div class="sidebar-content">
+            <div class="actions-container">
+                <h3>Hành động</h3>
+                <button id="predictBtn" class="action-btn predict" disabled>
+                    <svg class="icon"><use href="#icon-predict"></use></svg>
+                    <span>Dự đoán</span>
+                </button>
+                <button id="deselectBtn" class="action-btn deselect" disabled><span>Bỏ chọn tất cả</span></button>
+                <button id="deleteSelectedBtn" class="action-btn delete" disabled>
+                    <span>Xóa đã chọn</span>
+                </button>
+                
+                <div id="selection-info" class="selection-info" style="display: none;">
+                    <h4>Đã chọn: <span id="selection-count">0</span></h4>
+                    <ul id="selection-list"></ul>
+                </div>
+                
+                <div id="progress-container" class="progress-container" style="display: none;">
+                    <span id="progress-text" class="progress-text"></span>
+                    <div class="progress-bar-background">
+                        <div id="progress-bar" class="progress-bar"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="view-section">
+                <h2>Hiển thị</h2>
+                <div class="view-options">
+                    <button id="viewByLabelBtn" class="view-btn active">Theo chủ đề</button>
+                    <button id="viewByDateBtn" class="view-btn ">Theo ngày tải lên</button>
+                </div>
+            </div>
+
+            <div id="topic-filter-container">
+                <h2>Chủ đề</h2>
+                <div id="topic-filters" class="topic-filters"></div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="content">
+        <header><span>Thư viện Ảnh & Video</span></header>
+        <div id="gallery"></div>
+    </main>
+</div>
+
+<div id="modal" class="modal">
+    <span class="close" onclick="closeModal()">&times;</span>
+    <div id="modal-body"></div>
+</div>
+
+<div id="notificationBox" class="notification-box"></div>
+
+<script>
+    const API_BASE_URL = "http://127.0.0.1:8000";
+    let allMediaItems = [];
+    let activeFilterLabel = 'all';
+    let selectedIds = new Set();
+    let currentEditingMedia = null;
+
+    // ====================================================================
+    // 1. RENDERING FUNCTIONS
+    // ====================================================================
+
+    function createMediaElement(media) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'media-wrapper';
+        wrapper.dataset.id = media.id;
+        let el;
+        if (media.Type === 'video') {
+            el = document.createElement('video');
+            el.src = media.ImageUrl;
+            el.controls = false; el.muted = true; el.autoplay = true; el.loop = true;
+        } else {
+            el = document.createElement('img');
+            el.src = media.ImageUrl;
+            el.loading = 'lazy';
+        }
+        el.className = 'media';
+        el.dataset.imageUrl = media.ImageUrl;
+        el.dataset.name = media.OriginalName || media.Name;
+        const overlay = document.createElement('div');
+        overlay.className = 'prediction-overlay';
+        if (media.Label && media.Label !== 'unlabeled') {
+            overlay.innerText = media.Label.charAt(0).toUpperCase() + media.Label.slice(1);
+            wrapper.classList.add('has-prediction');
+        }
+        wrapper.append(el, overlay);
+        wrapper.onclick = (e) => { e.stopPropagation(); toggleSelection(wrapper); };
+        wrapper.ondblclick = () => openModal(media.id);
+        return wrapper;
+    }
+
+    function openModal(mediaId) {
+        const media = allMediaItems.find(item => item.id === mediaId);
+        if (!media) return;
+        currentEditingMedia = media;
+
+        const modal = document.getElementById('modal');
+        const body = document.getElementById('modal-body');
+        body.innerHTML = '';
+        
+        const panel = document.createElement('div');
+        panel.className = 'modal-panel';
+
+        const mediaContainer = document.createElement('div');
+        mediaContainer.className = 'media-container';
+        let mediaElement;
+        if (media.Type === 'video') {
+            mediaElement = document.createElement('video');
+            mediaElement.src = media.ImageUrl;
+            mediaElement.controls = true;
+            mediaElement.autoplay = true;
+        } else {
+            mediaElement = document.createElement('img');
+            mediaElement.src = media.ImageUrl;
+            mediaElement.alt = media.OriginalName || media.Name;
+        }
+        mediaContainer.appendChild(mediaElement);
+
+        const metadataContainer = document.createElement('div');
+        metadataContainer.className = 'metadata-container';
+        
+        let formattedDate = 'Không rõ';
+        if (media.Timestamp) {
+            const date = typeof media.Timestamp === 'object' && media.Timestamp._seconds
+                         ? new Date(media.Timestamp._seconds * 1000)
+                         : new Date(media.Timestamp);
+            if (!isNaN(date)) {
+                formattedDate = date.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            }
+        }
+        
+        const displayName = media.OriginalName || media.Name;
+
+        metadataContainer.innerHTML = `
+            <h3>${displayName || 'Không có tên'}</h3>
+            <div class="metadata-item">
+                <svg class="icon" viewBox="0 0 24 24"><use href="#icon-file"></use></svg>
+                <div class="text">
+                    <span class="metadata-label">Tên file</span>
+                    <span class="metadata-value" data-field="OriginalName">${displayName}</span>
+                    <input type="text" class="metadata-input" data-field="OriginalName" value="${displayName}" style="display: none;">
+                </div>
+            </div>
+            <div class="metadata-item">
+                <svg class="icon" viewBox="0 0 24 24"><use href="#icon-label"></use></svg>
+                <div class="text">
+                    <span class="metadata-label">Nhãn</span>
+                    <span class="metadata-value" data-field="Label">${media.Label && media.Label !== 'unlabeled' ? media.Label.charAt(0).toUpperCase() + media.Label.slice(1) : 'Chưa có nhãn'}</span>
+                    <input type="text" class="metadata-input" data-field="Label" value="${media.Label || 'unlabeled'}" style="display: none;">
+                </div>
+            </div>
+            <div class="metadata-item">
+                <svg class="icon" viewBox="0 0 24 24"><use href="#icon-type"></use></svg>
+                <div class="text">
+                    <span class="metadata-label">Loại file</span>
+                    <span class="metadata-value">${media.Type || 'Không xác định'}</span>
+                </div>
+            </div>
+            <div class="metadata-item">
+                <svg class="icon" viewBox="0 0 24 24"><use href="#icon-calendar"></use></svg>
+                <div class="text">
+                    <span class="metadata-label">Ngày tải lên</span>
+                    <span class="metadata-value">${formattedDate}</span>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="modal-action-btn edit-btn" onclick="toggleEditMode(true)">Sửa</button>
+                <button class="modal-action-btn delete-btn" onclick="deleteMedia('${media.id}')">Xóa</button>
+                <button class="modal-action-btn save-btn" onclick="saveChanges()" style="display: none;">Lưu</button>
+                <button class="modal-action-btn cancel-btn" onclick="toggleEditMode(false)" style="display: none;">Hủy</button>
+            </div>
+        `;
+
+        panel.append(mediaContainer, metadataContainer);
+        body.appendChild(panel);
+        modal.style.display = 'flex';
+    }
+
+    function closeModal() {
+        const modal = document.getElementById('modal');
+        const video = modal.querySelector('video');
+        if (video) video.pause();
+        modal.style.display = 'none';
+        modal.querySelector('#modal-body').innerHTML = '';
+        currentEditingMedia = null;
+    }
+    
+    function renderGallery() {
+        const itemsToDisplay = (activeFilterLabel === 'all')
+            ? allMediaItems
+            : allMediaItems.filter(item => (item.Label || 'unlabeled') === activeFilterLabel);
+        
+        const viewModeBtn = document.querySelector('.view-btn.active');
+        if (viewModeBtn.id === 'viewByLabelBtn') {
+            renderByLabel(itemsToDisplay);
+        } else {
+            renderByDate(itemsToDisplay);
+        }
+        applySelectionsFromState();
+    }
+
+    function renderByDate(items) {
+        const gallery = document.getElementById('gallery');
+        gallery.innerHTML = '';
+        if (!items || items.length === 0) { gallery.innerText = "Không có media nào."; return; }
+        const uploadsByDate = items.reduce((acc, item) => {
+            const date = typeof item.Timestamp === 'object' && item.Timestamp._seconds
+                         ? new Date(item.Timestamp._seconds * 1000)
+                         : new Date(item.Timestamp);
+            const dateStr = date.toLocaleDateString('vi-VN', { day: 'numeric', month: 'long', year: 'numeric' });
+            if (!acc[dateStr]) acc[dateStr] = [];
+            acc[dateStr].push(item);
+            return acc;
+        }, {});
+        const sortedDates = Object.keys(uploadsByDate).sort((a, b) => new Date(b) - new Date(a));
+        
+        for (const date of sortedDates) {
+            const dateLabel = document.createElement('div');
+            dateLabel.className = 'date-label';
+            dateLabel.innerText = date;
+            gallery.appendChild(dateLabel);
+
+            const grid = document.createElement('div');
+            grid.className = 'grid';
+            uploadsByDate[date].forEach(item => grid.appendChild(createMediaElement(item)));
+            gallery.appendChild(grid);
+        }
+    }
+
+    function renderByLabel(items) {
+        const gallery = document.getElementById('gallery');
+        gallery.innerHTML = '';
+        if (!items || items.length === 0) { gallery.innerText = "Không có media nào."; return; }
+        const uploadsByLabel = items.reduce((acc, item) => {
+            const label = item.Label || 'Chưa phân loại';
+            if (!acc[label]) acc[label] = [];
+            acc[label].push(item);
+            return acc;
+        }, {});
+        const sortedLabels = Object.keys(uploadsByLabel).sort();
+        
+        for (const label of sortedLabels) {
+            const labelName = label.charAt(0).toUpperCase() + label.slice(1);
+            const labelHeader = document.createElement('div');
+            labelHeader.className = 'date-label';
+            labelHeader.innerText = labelName;
+            gallery.appendChild(labelHeader);
+            
+            const grid = document.createElement('div');
+            grid.className = 'grid';
+            uploadsByLabel[label].forEach(item => grid.appendChild(createMediaElement(item)));
+            gallery.appendChild(grid);
+        }
+    }
+
+    function populateTopicFilters() {
+        const filterContainer = document.getElementById('topic-filters');
+        filterContainer.innerHTML = '';
+        const labels = [...new Set(allMediaItems.map(item => item.Label || 'unlabeled'))];
+        labels.sort();
+        const createFilterBtn = (label, text) => {
+            const btn = document.createElement('button');
+            btn.className = 'view-btn';
+            btn.innerText = text;
+            if (activeFilterLabel === label) btn.classList.add('active');
+            btn.onclick = () => handleFilterClick(label);
+            return btn;
+        };
+        filterContainer.appendChild(createFilterBtn('all', 'Tất cả'));
+        labels.filter(l => l !== 'unlabeled').forEach(label => {
+             filterContainer.appendChild(createFilterBtn(label, label.charAt(0).toUpperCase() + label.slice(1)));
+        });
+        if (labels.includes('unlabeled')) {
+            filterContainer.appendChild(createFilterBtn('unlabeled', 'Chưa phân loại'));
+        }
+    }
+
+    function updateSelectionInfo() {
+        const infoPanel = document.getElementById('selection-info');
+        const countSpan = document.getElementById('selection-count');
+        const listUl = document.getElementById('selection-list');
+        const predictBtn = document.getElementById('predictBtn');
+        const deselectBtn = document.getElementById('deselectBtn');
+        const deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
+        const count = selectedIds.size;
+
+        predictBtn.disabled = count === 0;
+        deselectBtn.disabled = count === 0;
+        deleteSelectedBtn.disabled = count === 0;
+
+        infoPanel.style.display = count > 0 ? 'block' : 'none';
+        countSpan.innerText = count;
+        listUl.innerHTML = '';
+        selectedIds.forEach(id => {
+            const item = allMediaItems.find(m => m.id === id);
+            if (item) {
+                const displayName = item.OriginalName || item.Name;
+                listUl.innerHTML += `<li title="${displayName}">${displayName}</li>`;
+            }
+        });
+    }
+
+    function applySelectionsFromState() {
+        document.querySelectorAll('.media-wrapper').forEach(wrapper => {
+            if (selectedIds.has(wrapper.dataset.id)) {
+                wrapper.classList.add('selected');
+            } else {
+                wrapper.classList.remove('selected');
+            }
+        });
+    }
+
+    function showNotification(message, type = 'info', labelCounts = {}) {
+        const notificationBox = document.getElementById('notificationBox');
+        let fullMessage = message;
+        
+        if (Object.keys(labelCounts).length > 0) {
+            const labelDetails = Object.entries(labelCounts)
+                .map(([label, count]) => {
+                    const formattedLabel = label === 'unlabeled' ? 'Chưa phân loại' : label.charAt(0).toUpperCase() + label.slice(1);
+                    return `${formattedLabel} (${count} mục)`;
+                })
+                .join(', ');
+            fullMessage += `<br>Kết quả: ${labelDetails}`;
+        }
+
+        notificationBox.innerHTML = fullMessage;
+        notificationBox.className = 'notification-box show';
+        
+        if (type === 'success') {
+            notificationBox.classList.add('success-msg');
+        } else if (type === 'error') {
+            notificationBox.classList.add('error-msg');
+        }
+
+        setTimeout(() => {
+            notificationBox.classList.remove('show');
+            setTimeout(() => {
+                notificationBox.classList.remove('success-msg', 'error-msg');
+            }, 500); 
+        }, 5000);
+    }
+
+    // ====================================================================
+    // 2. ACTION HANDLERS
+    // ====================================================================
+
+    async function uploadFiles() {
+        const fileInput = document.getElementById('fileInput');
+        const statusSpan = document.getElementById('uploadStatus');
+        const files = fileInput.files;
+        if (files.length === 0) return;
+        statusSpan.innerText = `Chuẩn bị tải lên ${files.length} file...`;
+
+        const totalFiles = files.length;
+        let successfulUploads = 0;
+        let failedUploads = 0;
+        const uploadLabelCounts = {};
+
+        for (let i = 0; i < totalFiles; i++) {
+            const file = files[i];
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            try {
+                statusSpan.innerText = `[${i + 1}/${totalFiles}] Đang tải lên và dự đoán: ${file.name}...`;
+                const uploadResponse = await fetch(`${API_BASE_URL}/predict_and_upload/`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!uploadResponse.ok) {
+                    const errorData = await uploadResponse.json();
+                    throw new Error(errorData.detail || 'Lỗi không xác định từ server.');
+                }
+                
+                const uploadResult = await uploadResponse.json();
+                const metadata = uploadResult.metadata;
+                
+                allMediaItems.unshift(metadata);
+                successfulUploads++;
+
+                const label = metadata.Label || 'unlabeled';
+                uploadLabelCounts[label] = (uploadLabelCounts[label] || 0) + 1;
+
+                statusSpan.innerText = `[${i + 1}/${totalFiles}] Hoàn tất: ${metadata.OriginalName} (${metadata.Label.charAt(0).toUpperCase() + metadata.Label.slice(1)})`;
+
+            } catch (error) {
+                console.error(`Lỗi với file ${file.name}:`, error);
+                statusSpan.innerText = `[${i + 1}/${totalFiles}] Lỗi với file ${file.name}: ${error.message}`;
+                failedUploads++;
+            }
+        }
+        
+        fileInput.value = '';
+        statusSpan.innerText = '';
+
+        let finalUploadMessage = '';
+        let notificationType = 'info';
+
+        if (successfulUploads === totalFiles) {
+            finalUploadMessage = `Tải lên và dự đoán hoàn tất cho tất cả ${totalFiles} mục thành công.`;
+            notificationType = 'success';
+        } else if (failedUploads === totalFiles) {
+            finalUploadMessage = `Tải lên và dự đoán thất bại cho tất cả ${totalFiles} mục.`;
+            notificationType = 'error';
+        } else {
+            finalUploadMessage = `Tải lên và dự đoán hoàn tất: ${successfulUploads} thành công, ${failedUploads} thất bại.`;
+            notificationType = 'error'; 
+        }
+        showNotification(finalUploadMessage, notificationType, uploadLabelCounts);
+
+        allMediaItems.sort((a, b) => (b.Timestamp?._seconds || 0) - (a.Timestamp?._seconds || 0));
+        populateTopicFilters();
+        renderGallery();
+    }
+    
+    async function predictSelected() {
+        if (selectedIds.size === 0) {
+            showNotification('Vui lòng chọn ít nhất một mục để dự đoán.', 'info');
+            return;
+        }
+
+        const progressContainer = document.getElementById('progress-container');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+
+        progressContainer.style.display = 'block';
+        progressBar.style.width = '0%';
+        progressText.innerText = 'Đang bắt đầu dự đoán...';
+        progressText.classList.remove('success', 'error');
+
+        const idsToPredict = [...selectedIds];
+        let successfulPredictions = 0;
+        let failedPredictions = 0;
+        const predictedLabelCounts = {};
+
+        for (let i = 0; i < idsToPredict.length; i++) {
+            const documentId = idsToPredict[i];
+            const itemInModel = allMediaItems.find(item => item.id === documentId);
+
+            if (!itemInModel) {
+                failedPredictions++;
+                continue;
+            }
+
+            const fileName = itemInModel.OriginalName || itemInModel.Name;
+            progressText.innerText = `Đang dự đoán (${i + 1}/${idsToPredict.length}): ${fileName}...`;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/predict_existing_media/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ document_id: documentId })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || 'Lỗi không xác định.');
+                }
+
+                const result = await response.json();
+                itemInModel.Label = result.prediction;
+                successfulPredictions++;
+
+                const label = result.prediction || 'unlabeled';
+                predictedLabelCounts[label] = (predictedLabelCounts[label] || 0) + 1;
+
+            } catch (error) {
+                console.error(`Lỗi dự đoán item ${documentId} (${fileName}):`, error);
+                failedPredictions++;
+            }
+
+            progressBar.style.width = `${((i + 1) / idsToPredict.length) * 100}%`;
+        }
+
+        progressContainer.style.display = 'none'; 
+
+        let finalMessage = '';
+        let notificationType = 'info';
+
+        if (successfulPredictions === idsToPredict.length) {
+            finalMessage = `Dự đoán hoàn tất! (${successfulPredictions}/${idsToPredict.length} mục đã được dự đoán thành công).`;
+            notificationType = 'success';
+        } else if (failedPredictions === idsToPredict.length) {
+            finalMessage = `Dự đoán thất bại cho tất cả các mục đã chọn (${failedPredictions}/${idsToPredict.length} lỗi). Vui lòng thử lại.`;
+            notificationType = 'error';
+        } else {
+            finalMessage = `Dự đoán hoàn tất với ${successfulPredictions} thành công, ${failedPredictions} thất bại.`;
+            notificationType = 'error'; 
+        }
+
+        showNotification(finalMessage, notificationType, predictedLabelCounts);
+
+        deselectAll();
+        populateTopicFilters();
+        renderGallery();
+    }
+
+    function toggleEditMode(isEditing) {
+        const modal = document.getElementById('modal');
+        modal.querySelectorAll('.metadata-value').forEach(el => el.style.display = isEditing ? 'none' : 'block');
+        modal.querySelectorAll('.metadata-input').forEach(el => el.style.display = isEditing ? 'block' : 'none');
+        modal.querySelector('.edit-btn').style.display = isEditing ? 'none' : 'inline-flex';
+        modal.querySelector('.delete-btn').style.display = isEditing ? 'none' : 'inline-flex';
+        modal.querySelector('.save-btn').style.display = isEditing ? 'inline-flex' : 'none';
+        modal.querySelector('.cancel-btn').style.display = isEditing ? 'inline-flex' : 'none';
+    }
+
+    async function saveChanges() {
+        if (!currentEditingMedia) return;
+
+        const modal = document.getElementById('modal');
+        const newName = modal.querySelector('.metadata-input[data-field="OriginalName"]').value;
+        const newLabel = modal.querySelector('.metadata-input[data-field="Label"]').value;
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/update_metadata/`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    document_id: currentEditingMedia.id,
+                    new_name: newName,
+                    new_label: newLabel
+                })
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.detail || 'Lỗi không xác định từ server');
+            }
+            
+            const itemIndex = allMediaItems.findIndex(item => item.id === currentEditingMedia.id);
+            if (itemIndex > -1) {
+                allMediaItems[itemIndex].OriginalName = newName;
+                allMediaItems[itemIndex].Label = newLabel;
+            }
+
+            toggleEditMode(false);
+            
+            modal.querySelector('h3').innerText = newName;
+            modal.querySelector('.metadata-value[data-field="OriginalName"]').innerText = newName;
+            modal.querySelector('.metadata-value[data-field="Label"]').innerText = newLabel.charAt(0).toUpperCase() + newLabel.slice(1);
+            
+            showNotification('Thông tin đã được cập nhật thành công!', 'success');
+            renderGallery();
+            populateTopicFilters();
+
+        } catch (error) {
+            console.error("Lỗi khi cập nhật:", error);
+            showNotification(`Không thể lưu thay đổi: ${error.message}`, 'error');
+        }
+    }
+
+    async function deleteMedia(mediaId) {
+        if (!confirm('Bạn có chắc chắn muốn xóa mục này không? Hành động này không thể hoàn tác.')) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/delete_media/${mediaId}`, {
+                method: 'DELETE'
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.detail || 'Lỗi không xác định từ server');
+            }
+
+            allMediaItems = allMediaItems.filter(item => item.id !== mediaId);
+            
+            closeModal();
+
+            showNotification('Media đã được xóa thành công!', 'success');
+            renderGallery();
+            populateTopicFilters();
+
+        } catch (error) {
+            console.error("Lỗi khi xóa:", error);
+            showNotification(`Không thể xóa media: ${error.message}`, 'error');
+        }
+    }
+
+    // NEW: Delete Selected Function - Enhanced to always reflect actual deletions
+    async function deleteSelected() {
+        if (selectedIds.size === 0) {
+            showNotification('Vui lòng chọn ít nhất một mục để xóa.', 'info');
+            return;
+        }
+
+        if (!confirm(`Bạn có chắc chắn muốn xóa ${selectedIds.size} mục đã chọn không? Hành động này không thể hoàn tác.`)) {
+            return;
+        }
+
+        const idsToDelete = [...selectedIds];
+        const totalToDelete = idsToDelete.length;
+        let successfulDeletes = 0;
+        let failedDeletes = 0;
+        const deletedIdsFromFirebase = new Set(); // To store IDs that were successfully deleted from Firebase
+
+        showNotification(`Đang xóa ${totalToDelete} mục...`, 'info');
+
+        const deletePromises = idsToDelete.map(async (documentId) => {
+            try {
+                const response = await fetch(`${API_BASE_URL}/delete_media/${documentId}`, {
+                    method: 'DELETE'
+                });
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || `Server error for ${documentId}`);
+                }
+                successfulDeletes++;
+                deletedIdsFromFirebase.add(documentId); // Add to the set of successfully deleted
+            } catch (error) {
+                console.error(`Lỗi khi xóa media ${documentId}:`, error);
+                failedDeletes++;
+            }
+        });
+
+        await Promise.all(deletePromises);
+
+        // Update allMediaItems by filtering out ONLY the items that were successfully deleted from Firebase
+        allMediaItems = allMediaItems.filter(item => !deletedIdsFromFirebase.has(item.id));
+        
+        selectedIds.clear();
+        renderGallery();
+        populateTopicFilters();
+
+        let finalDeleteMessage = '';
+        let notificationType = 'info';
+
+        if (successfulDeletes === totalToDelete) {
+            finalDeleteMessage = `Đã xóa tất cả ${totalToDelete} mục thành công.`;
+            notificationType = 'success';
+        } else if (failedDeletes === totalToDelete) {
+            finalDeleteMessage = `Xóa thất bại cho tất cả ${totalToDelete} mục. Vui lòng thử lại.`;
+            notificationType = 'error';
+        } else {
+            finalDeleteMessage = `Đã xóa ${successfulDeletes} mục thành công, ${failedDeletes} mục thất bại.`;
+            notificationType = 'error';
+        }
+        showNotification(finalDeleteMessage, notificationType);
+    }
+
+    function handleFilterClick(label) {
+        activeFilterLabel = label;
+        document.querySelectorAll('#topic-filters .view-btn').forEach(btn => {
+            const btnLabel = btn.innerText === 'Tất cả' ? 'all' : (btn.innerText === 'Chưa phân loại' ? 'unlabeled' : btn.innerText.toLowerCase());
+            btn.classList.toggle('active', btnLabel === label);
+        });
+        document.querySelector('#topic-filters .view-btn.active')?.classList.remove('active');
+        const buttonToActivate = Array.from(document.querySelectorAll('#topic-filters .view-btn')).find(btn => {
+             const btnLabel = btn.innerText === 'Tất cả' ? 'all' : (btn.innerText === 'Chưa phân loại' ? 'unlabeled' : btn.innerText.toLowerCase());
+             return btnLabel === label;
+        });
+        if(buttonToActivate) buttonToActivate.classList.add('active');
+
+        renderGallery();
+    }
+    
+    function toggleSelection(wrapper) {
+        const id = wrapper.dataset.id;
+        if (selectedIds.has(id)) {
+            selectedIds.delete(id);
+            wrapper.classList.remove('selected');
+        } else {
+            selectedIds.add(id);
+            wrapper.classList.add('selected');
+        }
+        updateSelectionInfo();
+    }
+
+    function deselectAll() {
+        selectedIds.clear();
+        document.querySelectorAll('.media-wrapper.selected').forEach(el => el.classList.remove('selected'));
+        updateSelectionInfo();
+    }
+
+    async function fetchUploads() {
+        const gallery = document.getElementById('gallery');
+        gallery.innerText = "Đang tải thư viện...";
+        try {
+            const response = await fetch(`${API_BASE_URL}/list_uploads/`);
+            const data = await response.json();
+            allMediaItems = data.uploads || [];
+            populateTopicFilters();
+            renderGallery();
+        } catch (error) {
+            console.error("Lỗi khi tải thư viện:", error);
+            gallery.innerText = "Không thể tải dữ liệu từ server. Vui lòng kiểm tra kết nối và backend.";
+            showNotification("Lỗi: Không thể tải dữ liệu từ server. Vui lòng kiểm tra backend.", 'error');
+        }
+    }
+    
+    // ====================================================================
+    // 3. INITIALIZATION AND EVENT LISTENERS
+    // ====================================================================
+    
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('fileInput').addEventListener('change', uploadFiles);
+        document.getElementById('predictBtn').addEventListener('click', predictSelected);
+        document.getElementById('deselectBtn').addEventListener('click', deselectAll);
+        document.getElementById('deleteSelectedBtn').addEventListener('click', deleteSelected);
+        
+        document.getElementById('viewByDateBtn').addEventListener('click', (e) => {
+            document.querySelector('.view-options .view-btn.active').classList.remove('active');
+            e.target.classList.add('active');
+            renderGallery();
+        });
+        document.getElementById('viewByLabelBtn').addEventListener('click', (e) => {
+            document.querySelector('.view-options .view-btn.active').classList.remove('active');
+            e.target.classList.add('active');
+            renderGallery();
+        });
+        document.getElementById('modal').addEventListener('click', (e) => {
+             if (e.target.id === 'modal' || e.target.classList.contains('close')) closeModal();
+        });
+
+        fetchUploads();
+    });
+</script>
+</body>
+</html>
